@@ -18,7 +18,7 @@ const buildBuddyListItem = (buddy) => {
     ["email", "Email"],
   ]) {
     if (buddy[prop]) {
-      const detail = document.createElement("span");
+      const detail = document.createElement("p");
       detail.className = "mt-1 text-sm break-all text-slate-300";
       detail.textContent = `${label}: ${buddy[prop]}`;
       item.append(detail);

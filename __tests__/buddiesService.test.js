@@ -10,12 +10,14 @@ jest.unstable_mockModule("../repositories/buddiesRepository.js", () => ({
   removeById: jest.fn(),
 }));
 
-const { listBuddies, createBuddy } =
+const { listBuddies, createBuddy, updateBuddy } =
   await import("../services/buddiesService.js");
 
 const { toBuddyDto } = await import("../dtos/buddyDto.js");
 
-const { getAll, create } = await import("../repositories/buddiesRepository.js");
+const { getAll, findById, create, updateById } = await import(
+  "../repositories/buddiesRepository.js"
+);
 
 test("listBuddies returns buddy DTO for all existing buddies in the repository", async () => {
   const buddyList = [
@@ -126,17 +128,21 @@ test("createBuddy rejects on an already existing buddy with a 409-shaped error",
   getAll.mockResolvedValueOnce([
     {
       _id: "1",
+      ownerId: "alice-id",
       name: "John Doe",
       certification: "Open Water",
       email: "john@example.com",
     },
   ]);
 
-  const result = await createBuddy({
-    name: "John Doe",
-    certification: "Advanced",
-    email: "johndoe@example.com",
-  });
+  const result = await createBuddy(
+    {
+      name: "John Doe",
+      certification: "Advanced",
+      email: "johndoe@example.com",
+    },
+    { id: "alice-id", role: "member" },
+  );
 
   expect(result).toHaveProperty("ok", false);
   expect(result.error).toHaveProperty("status", 409);
@@ -150,23 +156,62 @@ test("createBuddy rejects an already existing buddy case-insensitively with a 40
   getAll.mockResolvedValueOnce([
     {
       _id: "1",
+      ownerId: "alice-id",
       name: "John Doe",
       certification: "Open Water",
       email: "john@example.com",
     },
   ]);
 
-  const result = await createBuddy({
-    name: "jOhN dOe",
-    certification: "Advanced",
-    email: "johndoe@example.com",
-  });
+  const result = await createBuddy(
+    {
+      name: "jOhN dOe",
+      certification: "Advanced",
+      email: "johndoe@example.com",
+    },
+    { id: "alice-id", role: "member" },
+  );
 
   expect(result).toHaveProperty("ok", false);
   expect(result.error).toHaveProperty("status", 409);
   expect(result.error).toHaveProperty(
     "message",
     'a dive buddy named "jOhN dOe" already exists',
+  );
+});
+
+test("createBuddy allows creating a buddy with the same name as another user's buddy", async () => {
+  const buddyData = {
+    name: "John Doe",
+    certification: "Advanced",
+    email: "johndoe@example.com",
+  };
+  getAll.mockResolvedValueOnce([
+    {
+      _id: "1",
+      ownerId: "bob-id",
+      name: "John Doe",
+      certification: "Open Water",
+      email: "john@example.com",
+    },
+  ]);
+  create.mockResolvedValueOnce({
+    _id: "fake-id",
+    ownerId: "alice-id",
+    ...buddyData,
+  });
+
+  const result = await createBuddy(buddyData, {
+    id: "alice-id",
+    role: "member",
+  });
+
+  expect(result).toHaveProperty("ok", true);
+  expect(result.value).toStrictEqual(
+    toBuddyDto({
+      _id: "fake-id",
+      ...buddyData,
+    }),
   );
 });
 
@@ -194,4 +239,36 @@ test("createBuddy returns a buddy DTO if all buddy data fields are successful", 
       ...buddyData,
     }),
   );
+});
+
+test("updateBuddy checks name uniqueness only among buddies owned by actor", async () => {
+  const alice = { id: "alice-id", role: "member" };
+  const existing = {
+    _id: "1",
+    ownerId: "alice-id",
+    name: "Jane Doe",
+    certification: "",
+    email: "",
+  };
+
+  findById.mockResolvedValueOnce(existing);
+  getAll.mockResolvedValueOnce([
+    existing,
+    { _id: "2", ownerId: "bob-id", name: "John Doe" },
+  ]);
+  updateById.mockResolvedValueOnce({ ...existing, name: "John Doe" });
+
+  const allowed = await updateBuddy("1", { name: "John Doe" }, alice);
+  expect(allowed).toHaveProperty("ok", true);
+  expect(allowed.value.name).toBe("John Doe");
+
+  findById.mockResolvedValueOnce(existing);
+  getAll.mockResolvedValueOnce([
+    existing,
+    { _id: "3", ownerId: "alice-id", name: "Sam" },
+  ]);
+
+  const conflict = await updateBuddy("1", { name: "sam" }, alice);
+  expect(conflict).toHaveProperty("ok", false);
+  expect(conflict.error).toHaveProperty("status", 409);
 });

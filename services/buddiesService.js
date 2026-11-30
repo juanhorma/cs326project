@@ -62,7 +62,9 @@ export const createBuddy = async (data, actor) => {
   const buddies = await getAll();
 
   const taken = buddies.some(
-    (buddy) => buddy.name.toLowerCase() === result.value.name.toLowerCase(),
+    (buddy) =>
+      buddy.ownerId?.toString() === actor.id &&
+      buddy.name.toLowerCase() === result.value.name.toLowerCase(),
   );
   if (taken) {
     return fail(
@@ -92,6 +94,7 @@ export const updateBuddy = async (id, data, actor) => {
   const buddies = await getAll();
   const taken = buddies.some(
     (buddy) =>
+      buddy.ownerId?.toString() === actor.id &&
       buddy._id.toString() !== existing._id.toString() &&
       buddy.name.toLowerCase() === result.value.name.toLowerCase(),
   );
