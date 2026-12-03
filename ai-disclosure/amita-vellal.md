@@ -19,3 +19,7 @@
 - I used ChatGPT to ask about how to set up environment variables for session-based authentication. It suggested creating a .env.example file to document required variables and then a separate .env file for actual credentials to ensure they wouldn’t be committed to GitHub.
 - I also asked about express-session and connect-mongo and how to manage user sessions and store them in MongoDB. It recommended that I use req.session.regenerate to help prevent session fixation attacks.
 - I also consulted with AI for EJS syntax when editing navigate.ejs, specifically to display signup, login, and logout controls.
+
+# Sprint 5
+
+- I consulted with AI for EJS syntax to update login.ejs and signup.ejs to match the style of the rest of the app and maintain accessibility requirements.
