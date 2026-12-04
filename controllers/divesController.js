@@ -4,7 +4,7 @@ import * as divesService from "../services/divesService.js";
 // htmx marks every request it sends with an HX-Request header. Those get a
 // piece of HTML to swap into the page; anything else (curl, a test, another
 // program) still gets JSON, the same as before.
-const fromHtmx = (req) => req.get('HX-Request') === 'true';
+const fromHtmx = (req) => req.get("HX-Request") === "true";
 const sendError = (req, res, { status, message }) => {
   if (fromHtmx(req)) {
     res.status(status).send(message);
@@ -50,6 +50,33 @@ export const show = async (req, res) => {
   if (!result.ok) {
     res.status(result.error.status).json({
       error: result.error.message,
+    });
+    return;
+  }
+
+  res.status(200).json(result.value);
+};
+
+export const update = async (req, res) => {
+  const { id } = req.params;
+
+  if (!isValidId(id)) {
+    res.status(400).json({ error: "Invalid dive ID" });
+    return;
+  }
+
+  const result = await divesService.updateDive(id, req.body, req.user);
+
+  if (!result.ok) {
+    res.status(result.error.status).json({
+      error: result.error.message,
+    });
+    return;
+  }
+
+  if (fromHtmx(req)) {
+    res.status(200).render("partials/dive-saved", {
+      dive: { ...result.value },
     });
     return;
   }

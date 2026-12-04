@@ -9,6 +9,10 @@ router.get("/", asyncHandler(buddiesController.index));
 
 router.post("/", asyncHandler(buddiesController.create));
 
+router.get("/:id", asyncHandler(buddiesController.show));
+
+router.put("/:id", asyncHandler(buddiesController.update));
+
 router.delete("/:id", requireLogin, asyncHandler(buddiesController.destroy));
 
 export default router;

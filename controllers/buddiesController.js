@@ -1,7 +1,7 @@
 import { isValidId } from "../repositories/buddiesRepository.js";
 import * as buddiesService from "../services/buddiesService.js";
 
-const fromHtmx = (req) => req.get('HX-Request') === 'true';
+const fromHtmx = (req) => req.get("HX-Request") === "true";
 
 const sendError = (req, res, { status, message }) => {
   if (fromHtmx(req)) {
@@ -28,6 +28,52 @@ export const create = async (req, res) => {
   res.status(201).json(result.value);
 };
 
+export const show = async (req, res) => {
+  const { id } = req.params;
+
+  if (!isValidId(id)) {
+    res.status(400).json({ error: "Invalid buddy ID" });
+    return;
+  }
+
+  const result = await buddiesService.getDiveById(id, req.user);
+
+  if (!result.ok) {
+    res.status(result.error.status).json({
+      error: result.error.message,
+    });
+    return;
+  }
+
+  res.status(200).json(result.value);
+};
+
+export const update = async (req, res) => {
+  const { id } = req.params;
+
+  if (!isValidId(id)) {
+    res.status(400).json({ error: "Invalid dive ID" });
+    return;
+  }
+
+  const result = await buddiesService.updateBuddy(id, req.body, req.user);
+
+  if (!result.ok) {
+    res.status(result.error.status).json({
+      error: result.error.message,
+    });
+    return;
+  }
+
+  if (fromHtmx(req)) {
+    res.status(200).render("partials/buddy-saved", {
+      buddy: { ...result.value },
+    });
+    return;
+  }
+
+  res.status(200).json(result.value);
+};
 
 export const destroy = async (req, res) => {
   const { id } = req.params;

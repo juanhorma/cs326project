@@ -11,6 +11,8 @@ router.post("/", asyncHandler(divesController.create));
 
 router.get("/:id", asyncHandler(divesController.show));
 
+router.put("/:id", asyncHandler(divesController.update));
+
 router.delete("/:id", requireLogin, asyncHandler(divesController.destroy));
 
 export default router;

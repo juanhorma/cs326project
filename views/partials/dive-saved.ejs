@@ -1,0 +1,12 @@
+<%
+  const keyNames = {
+    "date": "Date",
+    "diveTime": "Dive Time",
+    "maxDepth": "Maximum Depth",
+    "location": "Location",
+    "equipment": "Equipment",
+    "decompressionTime": "Decompression Time",
+    "notes": "Notes"
+  };
+%>
+<%- include('dive-item', { dive, keyNames }) %>
