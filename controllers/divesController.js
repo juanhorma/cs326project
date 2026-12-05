@@ -93,3 +93,16 @@ export const destroy = async (req, res) => {
   if (!result.ok) return sendError(req, res, result.error);
   res.status(200).send("");
 };
+
+export const edit = async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) {
+    return sendError(req, res, {
+      status: 400,
+      message: "Edit Attempt: Invalid dive id",
+    });
+  }
+  const result = await divesService.getDiveForEdit(id, req.user);
+  if (!result.ok) return sendError(req, res, result.error);
+  res.status(200).render("dive-edit.ejs", { dive: result.value });
+};
