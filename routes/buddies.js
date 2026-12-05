@@ -14,4 +14,6 @@ router.put("/:id", asyncHandler(buddiesController.update));
 
 router.delete("/:id", asyncHandler(buddiesController.destroy));
 
+router.get("/:id/edit", asyncHandler(buddiesController.edit));
+
 export default router;

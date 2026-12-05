@@ -32,16 +32,19 @@ export const show = async (req, res) => {
   const { id } = req.params;
 
   if (!isValidId(id)) {
-    res.status(400).json({ error: "Invalid buddy ID" });
-    return;
+    return sendError(req, res, { status: 400, message: "Invalid buddy ID" });
   }
 
-  const result = await buddiesService.getDiveById(id, req.user);
+  const result = await buddiesService.getBuddyById(id, req.user);
 
   if (!result.ok) {
-    res.status(result.error.status).json({
-      error: result.error.message,
-    });
+    return sendError(req, res, result.error);
+  }
+
+  if (fromHtmx(req)) {
+    res
+      .status(200)
+      .render("partials/buddy-saved", { buddy: { ...result.value } });
     return;
   }
 
@@ -52,17 +55,13 @@ export const update = async (req, res) => {
   const { id } = req.params;
 
   if (!isValidId(id)) {
-    res.status(400).json({ error: "Invalid dive ID" });
-    return;
+    return sendError(req, res, { status: 400, message: "Invalid buddy ID" });
   }
 
   const result = await buddiesService.updateBuddy(id, req.body, req.user);
 
   if (!result.ok) {
-    res.status(result.error.status).json({
-      error: result.error.message,
-    });
-    return;
+    return sendError(req, res, result.error);
   }
 
   if (fromHtmx(req)) {
@@ -83,4 +82,17 @@ export const destroy = async (req, res) => {
   const result = await buddiesService.deleteBuddy(id, req.user);
   if (!result.ok) return sendError(req, res, result.error);
   res.status(200).send("");
+};
+
+export const edit = async (req, res) => {
+  const { id } = req.params;
+  if (!isValidId(id)) {
+    return sendError(req, res, {
+      status: 400,
+      message: "Edit Attempt: Invalid buddy id",
+    });
+  }
+  const result = await buddiesService.getBuddyForEdit(id, req.user);
+  if (!result.ok) return sendError(req, res, result.error);
+  res.status(200).render("partials/buddy-edit.ejs", { buddy: result.value });
 };
