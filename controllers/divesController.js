@@ -41,19 +41,20 @@ export const show = async (req, res) => {
   const { id } = req.params;
 
   if (!isValidId(id)) {
-    res.status(400).json({ error: "Invalid dive ID" });
-    return;
+    return sendError(req, res, { status: 400, message: "Invalid dive ID" });
   }
 
   const result = await divesService.getDiveById(id, req.user);
 
   if (!result.ok) {
-    res.status(result.error.status).json({
-      error: result.error.message,
-    });
+    return sendError(req, res, result.error);
+  }
+  if (fromHtmx(req)) {
+    res
+      .status(200)
+      .render("partials/dive-saved", { dive: { ...result.value } });
     return;
   }
-
   res.status(200).json(result.value);
 };
 
@@ -61,17 +62,32 @@ export const update = async (req, res) => {
   const { id } = req.params;
 
   if (!isValidId(id)) {
-    res.status(400).json({ error: "Invalid dive ID" });
-    return;
+    return sendError(req, res, { status: 400, message: "Invalid dive ID" });
   }
 
-  const result = await divesService.updateDive(id, req.body, req.user);
+  const body = req.body ?? {};
+  const payload = {
+    ...body,
+    diveTime:
+      body.diveTime === undefined || body.diveTime === null || body.diveTime === ""
+        ? body.diveTime
+        : Number(body.diveTime),
+    maxDepth:
+      body.maxDepth === undefined || body.maxDepth === null || body.maxDepth === ""
+        ? body.maxDepth
+        : Number(body.maxDepth),
+    decompressionTime:
+      body.decompressionTime === undefined ||
+      body.decompressionTime === null ||
+      body.decompressionTime === ""
+        ? null
+        : Number(body.decompressionTime),
+  };
+
+  const result = await divesService.updateDive(id, payload, req.user);
 
   if (!result.ok) {
-    res.status(result.error.status).json({
-      error: result.error.message,
-    });
-    return;
+    return sendError(req, res, result.error);
   }
 
   if (fromHtmx(req)) {
@@ -104,5 +120,5 @@ export const edit = async (req, res) => {
   }
   const result = await divesService.getDiveForEdit(id, req.user);
   if (!result.ok) return sendError(req, res, result.error);
-  res.status(200).render("dive-edit.ejs", { dive: result.value });
+  res.status(200).render("partials/dive-edit.ejs", { dive: result.value });
 };
