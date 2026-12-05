@@ -10,12 +10,12 @@ jest.unstable_mockModule("../repositories/buddiesRepository.js", () => ({
   removeById: jest.fn(),
 }));
 
-const { listBuddies, createBuddy, updateBuddy } =
+const { listBuddies, createBuddy, updateBuddy, deleteBuddy, getBuddyById, getBuddyForEdit } =
   await import("../services/buddiesService.js");
 
 const { toBuddyDto } = await import("../dtos/buddyDto.js");
 
-const { getAll, findById, create, updateById } = await import(
+const { getAll, findById, create, updateById, removeById } = await import(
   "../repositories/buddiesRepository.js"
 );
 
@@ -271,4 +271,137 @@ test("updateBuddy checks name uniqueness only among buddies owned by actor", asy
   const conflict = await updateBuddy("1", { name: "sam" }, alice);
   expect(conflict).toHaveProperty("ok", false);
   expect(conflict.error).toHaveProperty("status", 409);
+});
+
+test("getBuddyById returns a 404 or 403-shaped error when the buddy is missing or actor lacks permission", async () => {
+  findById.mockResolvedValueOnce(null);
+
+  const missingResult = await getBuddyById("non-existent-id", {
+    id: "juan-id",
+    role: "member",
+  });
+  expect(missingResult).toHaveProperty("ok", false);
+  expect(missingResult.error).toHaveProperty("status", 404);
+  expect(missingResult.error).toHaveProperty("message", "Buddy not found");
+
+  findById.mockResolvedValueOnce({
+    _id: "1",
+    ownerId: "juan-id",
+    name: "Jane Doe",
+    certification: "Rescue Diver",
+    email: "jane@example.com",
+  });
+
+  const forbiddenResult = await getBuddyById("1", {
+    id: "bob-id",
+    role: "member",
+  });
+  expect(forbiddenResult).toHaveProperty("ok", false);
+  expect(forbiddenResult.error).toHaveProperty("status", 403);
+  expect(forbiddenResult.error).toHaveProperty(
+    "message",
+    "You do not have permission to see this buddy",
+  );
+});
+
+test("getBuddyById returns a DTO of the existing buddy for the owner", async () => {
+  const fakeBuddy = {
+    _id: "1",
+    ownerId: "juan-id",
+    name: "Jane Doe",
+    certification: "Rescue Diver",
+    email: "jane@example.com",
+  };
+  findById.mockResolvedValueOnce(fakeBuddy);
+
+  const result = await getBuddyById("1", { id: "juan-id", role: "member" });
+
+  expect(result).toHaveProperty("ok", true);
+  expect(result.value).toStrictEqual(toBuddyDto(fakeBuddy));
+});
+
+test("getBuddyForEdit returns a 404 or 403-shaped error when the buddy is missing or actor lacks permission", async () => {
+  findById.mockResolvedValueOnce(null);
+
+  const missingResult = await getBuddyForEdit("non-existent-id", {
+    id: "juan-id",
+    role: "member",
+  });
+  expect(missingResult).toHaveProperty("ok", false);
+  expect(missingResult.error).toHaveProperty("status", 404);
+  expect(missingResult.error).toHaveProperty("message", "Buddy not found");
+
+  findById.mockResolvedValueOnce({
+    _id: "1",
+    ownerId: "juan-id",
+    name: "Jane Doe",
+    certification: "Rescue Diver",
+    email: "jane@example.com",
+  });
+
+  const forbiddenResult = await getBuddyForEdit("1", {
+    id: "bob-id",
+    role: "member",
+  });
+  expect(forbiddenResult).toHaveProperty("ok", false);
+  expect(forbiddenResult.error).toHaveProperty("status", 403);
+  expect(forbiddenResult.error).toHaveProperty(
+    "message",
+    "You do not have permission to modify this buddy",
+  );
+});
+
+test("getBuddyForEdit returns a DTO of the existing buddy for the owner", async () => {
+  const fakeBuddy = {
+    _id: "1",
+    ownerId: "juan-id",
+    name: "Jane Doe",
+    certification: "Rescue Diver",
+    email: "jane@example.com",
+  };
+  findById.mockResolvedValueOnce(fakeBuddy);
+
+  const result = await getBuddyForEdit("1", { id: "juan-id", role: "member" });
+
+  expect(result).toHaveProperty("ok", true);
+  expect(result.value).toStrictEqual(toBuddyDto(fakeBuddy));
+});
+
+test("deleteBuddy returns 404 or 403 without deleting when buddy is missing or actor lacks permission", async () => {
+  removeById.mockClear();
+  findById.mockResolvedValueOnce(null);
+  const missingResult = await deleteBuddy("non-existent-id", {
+    id: "juan-id",
+    role: "member",
+  });
+  expect(missingResult).toHaveProperty("ok", false);
+  expect(missingResult.error).toHaveProperty("status", 404);
+
+  findById.mockResolvedValueOnce({
+    _id: "1",
+    ownerId: "juan-id",
+    name: "Jane Doe",
+  });
+  const forbiddenResult = await deleteBuddy("1", {
+    id: "bob-id",
+    role: "member",
+  });
+  expect(forbiddenResult).toHaveProperty("ok", false);
+  expect(forbiddenResult.error).toHaveProperty("status", 403);
+  expect(removeById).not.toHaveBeenCalled();
+});
+
+test("deleteBuddy deletes the buddy and returns ok for the owner", async () => {
+  removeById.mockClear();
+  findById.mockResolvedValueOnce({
+    _id: "1",
+    ownerId: "juan-id",
+    name: "Jane Doe",
+  });
+
+  const result = await deleteBuddy("1", { id: "juan-id", role: "member" });
+
+  expect(result).toHaveProperty("ok", true);
+  expect(result.value).toBeNull();
+  expect(removeById).toHaveBeenCalledWith("1");
 });

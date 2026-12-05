@@ -1,4 +1,5 @@
 import { jest } from "@jest/globals";
+import bcrypt from "bcrypt";
 
 jest.unstable_mockModule("../repositories/divesRepository.js", () => ({
   isValidId: jest.fn(() => true),
@@ -18,10 +19,18 @@ jest.unstable_mockModule("../repositories/buddiesRepository.js", () => ({
   removeById: jest.fn(),
 }));
 
+jest.unstable_mockModule("../repositories/usersRepository.js", () => ({
+  findByEmail: jest.fn(),
+  findById: jest.fn(),
+  create: jest.fn((data) => ({ _id: "new-user-id", role: "member", ...data })),
+}));
+
 const { createDive, deleteDive, updateDive } = await import("../services/divesService.js");
 const { createBuddy, deleteBuddy } = await import("../services/buddiesService.js");
+const { signup, login } = await import("../services/authService.js");
 const divesRepository = await import("../repositories/divesRepository.js");
 const buddiesRepository = await import("../repositories/buddiesRepository.js");
+const usersRepository = await import("../repositories/usersRepository.js");
 
 const alice = { id: "alice-id", role: "member" };
 const bob = { id: "bob-id", role: "member" };
@@ -145,5 +154,95 @@ describe("createBuddy", () => {
     );
     expect(result.ok).toBe(true);
     expect(result.value.ownerId).toBeUndefined();
+  });
+});
+
+describe("signup", () => {
+  test("rejects missing credentials with 400 and duplicate email with 409", async () => {
+    const missing = await signup({ email: "", password: "" });
+    expect(missing.ok).toBe(false);
+    expect(missing.error.status).toBe(400);
+
+    usersRepository.findByEmail.mockResolvedValueOnce({
+      _id: "u1",
+      email: "amita@email.com",
+    });
+    const duplicate = await signup({
+      email: "amita@email.com",
+      password: "secret",
+    });
+    expect(duplicate.ok).toBe(false);
+    expect(duplicate.error.status).toBe(409);
+  });
+
+  test("creates a user with a hashed password and returns a user DTO", async () => {
+    usersRepository.findByEmail.mockResolvedValueOnce(null);
+
+    const result = await signup({
+      email: "  amita@email.com ",
+      password: "secret",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.value).toStrictEqual({
+      id: "new-user-id",
+      email: "amita@email.com",
+      role: "member",
+    });
+    expect(result.value.passwordHash).toBeUndefined();
+    expect(usersRepository.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        email: "amita@email.com",
+        passwordHash: expect.any(String),
+      }),
+    );
+  });
+});
+
+describe("login", () => {
+  test("rejects unknown email or wrong password with 401", async () => {
+    usersRepository.findByEmail.mockResolvedValueOnce(null);
+    const missing = await login({
+      email: "amita@email.com",
+      password: "secret",
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.error.status).toBe(401);
+
+    const passwordHash = await bcrypt.hash("secret", 4);
+    usersRepository.findByEmail.mockResolvedValueOnce({
+      _id: "u1",
+      email: "amita@email.com",
+      role: "member",
+      passwordHash,
+    });
+    const wrongPassword = await login({
+      email: "amita@email.com",
+      password: "wrong",
+    });
+    expect(wrongPassword.ok).toBe(false);
+    expect(wrongPassword.error.status).toBe(401);
+  });
+
+  test("returns a user DTO when email and password match", async () => {
+    const passwordHash = await bcrypt.hash("secret", 4);
+    usersRepository.findByEmail.mockResolvedValueOnce({
+      _id: "u1",
+      email: "amita@email.com",
+      role: "member",
+      passwordHash,
+    });
+
+    const result = await login({
+      email: "  amita@email.com ",
+      password: "secret",
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.value).toStrictEqual({
+      id: "u1",
+      email: "amita@email.com",
+      role: "member",
+    });
   });
 });
