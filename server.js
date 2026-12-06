@@ -5,6 +5,8 @@ import buddiesRouter from "./routes/buddies.js";
 import authRouter from "./routes/auth.js";
 import { attachUser } from "./middleware/attachUser.js";
 import { requireLogin } from "./middleware/requireLogin.js";
+import { asyncHandler } from "./asyncHandler.js";
+import { index } from "./controllers/homeController.js";
 import session from "express-session";
 import MongoStore from "connect-mongo";
 
@@ -30,7 +32,7 @@ app.use(express.urlencoded({ extended: true }));
 app.get("/health", (req, res) => {
   const current_status = {
     status: "ok",
-    uptime: process.uptime()
+    uptime: process.uptime(),
   };
   res.status(200).json(current_status);
 });
@@ -52,16 +54,7 @@ app.use(attachUser);
 app.use(authRouter);
 
 // Home page
-app.get("/", requireLogin, (req, res) => {
-  res.status(200).render("homepage");
-});
-
-// Dive statistics page
-app.get("/stats", (req, res) => {
-  res.send(
-    "View your dive statistics, including total number of dives, average depth reached, dive times, maximum and minimum depths, and most common dive modality.",
-  );
-});
+app.get("/", requireLogin, asyncHandler(index));
 
 app.use("/dives", requireLogin, divesRouter);
 app.use("/buddies", requireLogin, buddiesRouter);

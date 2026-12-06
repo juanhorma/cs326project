@@ -17,3 +17,7 @@
 # sprint 4
 
 - Asked Gemini for strategies to evaluate the contrast of a web page and most common changes to css properties to remedy contrast issues.
+
+# spring 5
+
+- Used Gemini to brainstorm ways to handle htmx events in the DOM in order to handle focus changes.

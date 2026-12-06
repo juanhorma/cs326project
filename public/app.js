@@ -114,3 +114,15 @@ document.body.addEventListener("htmx:afterRequest", (event) => {
     setTimeout(() => event.detail.elt.focus());
   }
 });
+
+document.body.addEventListener("htmx:load", (event) => {
+  const editInput = event.target.querySelector?.("form[hx-put] input");
+  if (editInput) editInput.focus();
+});
+
+document.body.addEventListener("htmx:beforeSwap", (event) => {
+  if (event.detail.xhr.status !== 200 || !event.detail.target?.querySelector?.("form[hx-put]")) return;
+  const parent = event.detail.target.parentElement;
+  const index = [...parent.children].indexOf(event.detail.target);
+  setTimeout(() => parent.children[index]?.querySelector("summary")?.focus());
+});

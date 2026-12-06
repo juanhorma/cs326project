@@ -113,11 +113,11 @@ Find the data
 ## Dive Logging
 
 Go to '/dives'. Fill in the form at the top of the page (date, dive time in minutes and maximum depth in metres are required; location, equipment, decompression time and notes are optional) and click "Add dive entry". The browser sends a 'POST /dives' request with a JSON body. If the server accepts it, the dive is saved to MongoDB and appears in the list straight away, without a page reload. Click an entry to expand it and see the optional details. Saved dives are still there after the server is restarted.
-If the input is invalid (for example a missing date or a dive time of 0) the server answers '400' with a message, nothing is saved, and the message is shown under the form. If the server cannot be reached, the page says so.
+If the input is invalid (for example a missing date or a dive time of 0) the server answers '400' with a message, nothing is saved, and the message is shown under the form. If the server cannot be reached, the page says so. You can use the edit and delete buttons in the expanded view to edit the dive or delete it, where the edit form fields are subject to the same constraints.
 
 ## Dive Buddies (second slice since we have four people)
 
-Go to '/buddies' (also linked from the top of the dive log page). Enter a buddy's name (required), certification and email (both optional) and click "Add buddy". The browser sends 'POST /buddies'; the server validates, saves the buddy to MongoDB, and the new buddy is appended to the list without reloading. Rules enforced by the server: the name must be present and at most 100 characters, the email (if given) must look like an email address (ie be in email address format), and names must be unique (case-insensitive). Bad input gets a '400', a duplicate name gets a '409', and for both of these cases nothing is saved (and the message is shown under the form).
+Go to '/buddies' (also linked from the top of the dive log page). Enter a buddy's name (required), certification and email (both optional) and click "Add buddy". The browser sends 'POST /buddies'; the server validates, saves the buddy to MongoDB, and the new buddy is appended to the list without reloading. Rules enforced by the server: the name must be present and at most 100 characters, the email (if given) must look like an email address (ie be in email address format), and names must be unique (case-insensitive). Bad input gets a '400', a duplicate name gets a '409', and for both of these cases nothing is saved (and the message is shown under the form). As with dive entries, you can also edit and delete a buddy by clicking on either button.
 
 ## Location Search
 
@@ -187,8 +187,11 @@ Run `npm test`, all 21 tests should pass. Jest runs every test case within the `
 
 - Added GET /health in server.js.
 - It returns HTTP 200 with JSON containing status and uptime, without requiring login.
+
 ### Verification:
+
 - Follow the previous guidance to run this program, then open a new terminal and navigate to the project directory and run
+
 ```bash
 curl -i http://localhost:3000/health
 ```
@@ -252,102 +255,136 @@ We check that in two different places. `requireLogin` is at the route level and 
 6. Logged out, `curl -i -X DELETE http://localhost:3000/dives/<any id>` should return 401 and nothing is deleted.
 7. Run `npm test` with MongoDB stopped: all tests pass, including `authorization.test.js`.
 
+# Sprint 5 Changes
+
+## Homepage Personal Diving Statistics
+
+The homepage (`/`) now displays a summary of the currently logged-in user's diving statistics directly below the Dive log and Dive buddies links. A new controller (`controllers/homeController.js`) and service (`services/statsService.js`) were added and wired into `GET /` (wrapped in `asyncHandler`). `getStats` fetches the user's own dives and buddies and computes ten figures: total dives, total buddies, mean/maximum/minimum depth, mean/maximum/minimum dive time, and mean/maximum decompression time (with means rounded to the nearest whole integer). Statistics are strictly scoped to the logged-in user's own records. Any unavailable figure (for example, when a user has no dives or no recorded decompression times) renders as an em dash (`—`).
+
+### How to verify
+
+1. run `npm start`, and log in.
+2. Visit `/` with an account that has no dives yet: `Total Dives` shows `0` and all depth, dive time, and decompression time boxes display `—`.
+3. Add a few dives on `/dives` and a buddy on `/buddies`, then return to `/`: each box updates with the calculated figures for your account only.
+4. Run `npm test` to verify `__tests__/statsService.test.js` passes without MongoDB running.
+
+## Inline Editing for Dives and Dive Buddies
+
+Users can now edit existing dive entries on `/dives` and buddy entries on `/buddies` directly in place without reloading the page using HTMX. Each dive and buddy card includes an `Edit` button that swaps the card into an inline edit form pre-filled with the entry's current values and visible field labels. Clicking `Save` sends a `PUT` request (`/dives/:id` or `/buddies/:id`), validates and persists the changes (enforcing the same owner/admin authorization rules), and swaps the updated card back in. Clicking `Cancel` sends a `GET` request (`/dives/:id` or `/buddies/:id`) to restore the original card unchanged. Focus is restored to the first input when opening an edit form and back to the entry when saving or cancelling.
+
+### How to verify
+
+1. Log in and visit `/dives`, expand a dive entry, and click `Edit`. Confirm the card turns into a pre-filled form and keyboard focus moves to the first field.
+2. Change one or more fields and click `Save`: the card updates in place without a page reload, focus returns to the dive entry, and the changes persist after refreshing the page.
+3. Click `Edit` again, modify a field, and click `Cancel`: the original values are restored without saving and focus returns to the entry.
+4. Repeat steps 1–3 on `/buddies` to verify inline editing, validation (such as duplicate buddy names for the same user), and focus restoration for buddy cards.
+
 # System Diagram
 
-```text
-Browser
-   [Note Pages are EJS rendered by the server and styled by public/output.css (Tailwind).]
-   - views/homepage.ejs, views/dives.ejs, views/buddies.ejs, views/partials/*.ejs, views/login.ejs, views/signup.ejs
-   - public/app.js      sends the dive form as JSON
-   - public/buddies.js  sends the buddy form as JSON, adds the new buddy card to the page
-   - htmx (loaded on dives.ejs) runs the delete, location search and "Show all" w/o a page reload
-   - htmx (loaded on buddies.ejs) runs the delete w/o a page reload
-   - After a user logs in, the browser saves the session cookie and sends it in subsequent requests.
-   |
-   |
-   |-- GET     /signup                -> signup.ejs (HTML page)
-   |-- POST    /signup                -> Create a new user account
-   |-- GET     /login                 -> login.ejs (HTML page)
-   |-- POST    /login                 -> Verify credentials and create a session
-   |-- POST    /logout                -> Destroy user session
-   |-- GET     /me                    -> Current user information
-   |
-   |-- GET     /                      -> homepage.ejs (HTML page) requireLogin
-   |-- GET     /health                -> JSON (status, uptime; public)
-   |-- GET     /stats                 -> plain text
-   |-- GET     /dives                 -> dives.ejs (HTML page)
-   |-- GET     /dives?location=xxx    (htmx, HX-Request: true)
-   |                                  -> partials/dive-list.ejs (HTML fragment swapped into #dives)
-   |-- POST    /dives                 (app.js)      -> JSON
-   |-- DELETE  /dives/:id             HTMX → Delete dive (owner/admin only)
-   |-- GET     /dives/:id             ("View dive") -> JSON
-   |-- GET     /buddies               -> buddies.ejs (HTML page)
-   |-- POST    /buddies               (buddies.js)  -> JSON
-   |-- DELETE  /buddies/:id           HTMX → Delete buddy (owner/admin only)
-   |-- GET     /output.css, /app.js, /buddies.js, /background.jpg (static files from public/)
-   |
-   v
-server.js
-   - Connects to MongoDB with mongoose.connect
-   - Middleware: static files from public/, JSON bodies, form data
-   - express-session + MongoStore: Manage sessions and store sessions in MongoDB.
-   - attachUser: Finds the current user based on the Session and sets req.user.
-   - Mounts authRouter
-   - Mounts /dives and /buddies routers(Both protected by requireLogin), then a 404 handler and the error-handling middleware
-   |
-   v
-                              asyncHandler.js  Capture asynchronous errors and pass them to Error-Handling Middleware.
-Routes
-   - routes/auth.js             Handling Signup, Login, Logout, and /me
-   - middleware/requireLogin.js Check req.user to prevent access to protected Routes when not logged in.
-   - routes/dives.js     ---->  wraps every controller so a rejected promise, requireLogin
-   - routes/buddies.js          goes to the error-handling middleware, requireLogin
-   |
-   v
-Controllers
-   - divesController.js    htmx request -> render the partial, otherwise the full page;
-                           checks /dives/:id with divesRepository.isValidId
-   - buddiesController.js
-   - authController.js     Responsible for handling Signup, Login, Logout, and /me requests.
-   - When Ownership Authorization is required, Dive/Buddy Controllers pass the currently logged-in user's req.user to the Services.
-   - Turn service results into HTTP responses (render EJS or send JSON)
-   |
-   v
-Services                                  Jest tests (__tests__/)
-                                          -authorization.test.js Testing Owner/Admin Authorization of Dive/Buddy Services
-   - divesService.js    <-------------    - divesService.test.js
-   - buddiesService.js  <-------------    - buddiesService.test.js
-   - Validation and business rules          call the services directly
-   - authService.js                       handles password hashing and login credential verification.
-   - Authorization: Dive/Buddy Services check Owner/Admin permissions before modifying or deleting records.
-   - Ownership: New Dive/Buddy records receive ownerId from the logged-in user, not the request body.
-   - Format records with DTOs
-     (dtos/diveDto.js, dtos/buddyDto.js, dtos/userDto.js)
-                                          - tailwind.test.js renders the views to check
-                                            the restyle (no server, no database)
-   |
-   v
-Repositories  < - - - - - - - - - - - - - (tests replace repositories with
-   - divesRepository.js                    jest.unstable_mockModule, so they
-   - buddiesRepository.js                  never reach MongoDB)
-   - usersRepository.js
-   - getAll, findById, create, updateById, removeById (one record at a time)
-   |
-   v
-       - User Model (models/userModel.js): Defines user schema, password hash, and role.
-MongoDB
-   - dives collection
-   - buddies collection
-   - users collection: Stores user accounts, password hashes, and roles.
-   - sessions collection: Managed by connect-mongo, it stores login sessions.
+```mermaid
+flowchart TD
+    subgraph Browser["Browser (EJS + Tailwind + HTMX)"]
+        Views["EJS Views (homepage, dives, buddies, login, signup, dive/buddy edit & saved partials)"]
+        ClientJS["public/app.js & public/buddies.js (fetch JSON POSTs, HTMX focus restoration)"]
+        HTMX["HTMX (location search, Show all, inline Edit/Save/Cancel, DELETE without reload)"]
+    end
 
-Response back to the browser:
-   GET  (normal)  -> controller renders a full EJS page -> HTML
-   GET  (htmx)    -> controller renders partials/dive-list.ejs -> HTML fragment, only #dives changes
-   POST           -> controller returns JSON -> app.js / buddies.js updates the page
+    subgraph Server["server.js (Express 5)"]
+        MW["Middleware (static public/, JSON, urlencoded, express-session + MongoStore, attachUser)"]
+        PublicRoutes["Public: GET /health (JSON)"]
+        Guard["middleware/requireLogin.js + asyncHandler.js"]
+        ErrMW["404 & Error-Handling Middleware"]
+    end
 
-CSS build :
-   src/input.css --(Tailwind CLI)--> public/output.css
+    subgraph Routes["Routes"]
+        AuthRoute["routes/auth.js (/signup, /login, /logout, /me)"]
+        HomeRoute["GET / (homepage)"]
+        DivesRoute["routes/dives.js (GET/POST /dives, GET/PUT/DELETE /dives/:id, GET /dives/:id/edit)"]
+        BuddiesRoute["routes/buddies.js (GET/POST /buddies, GET/PUT/DELETE /buddies/:id, GET /buddies/:id/edit)"]
+    end
+
+    subgraph Controllers["Controllers"]
+        AuthCtrl["authController.js"]
+        HomeCtrl["homeController.js (renders homepage.ejs with stats)"]
+        DivesCtrl["divesController.js (full EJS, HTMX dive-list/dive-edit/dive-saved partials, or JSON)"]
+        BuddiesCtrl["buddiesController.js (full EJS, HTMX buddy-edit/buddy-saved/delete, or JSON)"]
+    end
+
+    subgraph Services["Services, DTOs & Result Helper"]
+        Result["result.js (Ok / Err helpers)"]
+        AuthSvc["authService.js (signup, login, bcrypt, userDto.js)"]
+        StatsSvc["statsService.js (owner-only dive & buddy stats)"]
+        DivesSvc["divesService.js (CRUD, getDiveForEdit, validation, isOwnerOrAdmin, diveDto.js)"]
+        BuddiesSvc["buddiesService.js (CRUD, getBuddyForEdit, validation, per-owner uniqueness, isOwnerOrAdmin, buddyDto.js)"]
+    end
+
+    subgraph Repositories["Repositories & Models"]
+        UsersRepo["usersRepository.js + models/userModel.js"]
+        DivesRepo["divesRepository.js"]
+        BuddiesRepo["buddiesRepository.js"]
+    end
+
+    subgraph MongoDB["MongoDB (divelog)"]
+        UsersCol[("users")]
+        SessionsCol[("sessions")]
+        DivesCol[("dives")]
+        BuddiesCol[("buddies")]
+    end
+
+    subgraph Tests["Jest Tests (__tests__/)"]
+        DivesTest["divesService.test.js"]
+        BuddiesTest["buddiesService.test.js"]
+        StatsTest["statsService.test.js"]
+        AuthTest["authService.test.js (auth & owner/admin authorization)"]
+        TailwindTest["Tailwind.test.js (renders EJS views, no DB)"]
+    end
+
+    subgraph CSS["CSS Build"]
+        InputCSS["src/input.css"] -->|"Tailwind CLI"| OutputCSS["public/output.css"]
+    end
+
+    Browser -->|"HTTP requests + session cookie"| MW
+    MW --> PublicRoutes
+    MW --> AuthRoute
+    MW --> Guard
+    Guard --> HomeRoute
+    Guard --> DivesRoute
+    Guard --> BuddiesRoute
+    Guard -.->|"async rejections"| ErrMW
+
+    AuthRoute --> AuthCtrl
+    HomeRoute --> HomeCtrl
+    DivesRoute --> DivesCtrl
+    BuddiesRoute --> BuddiesCtrl
+
+    AuthCtrl --> AuthSvc
+    HomeCtrl --> StatsSvc
+    DivesCtrl --> DivesSvc
+    BuddiesCtrl --> BuddiesSvc
+
+    AuthSvc -.-> Result
+    DivesSvc -.-> Result
+    BuddiesSvc -.-> Result
+
+    AuthSvc --> UsersRepo
+    StatsSvc --> DivesRepo
+    StatsSvc --> BuddiesRepo
+    DivesSvc --> DivesRepo
+    BuddiesSvc --> BuddiesRepo
+
+    MW --> SessionsCol
+    UsersRepo --> UsersCol
+    DivesRepo --> DivesCol
+    BuddiesRepo --> BuddiesCol
+
+    DivesTest --> DivesSvc
+    BuddiesTest --> BuddiesSvc
+    StatsTest --> StatsSvc
+    AuthTest --> AuthSvc
+    AuthTest --> DivesSvc
+    AuthTest --> BuddiesSvc
+    TailwindTest --> Views
+    Tests -.->|"jest.unstable_mockModule"| Repositories
 ```
 
 Errors: a service returns { ok: false, error: { status, message } } and the controller sends it as JSON (400, 409). Anything thrown or rejected in an async> handler goes through asyncHandler to the error-handling middleware at the end of server.js, which responds with JSON instead of crashing the server. In the browser, fetchJSON() checks response.ok and shows the error under the form.
@@ -390,6 +427,12 @@ Why the shipped version is better:
 - It doesn't assume which dive in the filtered list the user wants to see. Instead, it places the tab location one click away from moving into the first entry of the list. Otherwise, the user can just press enter to return to the full list of dives.
 
 The alternative would have made possible false assumptions on the user's intention by placing focus on a dive they may not be interested in, making a decision that belongs to them. Also, additional logic would have had to be placed to handle the case where the filtered list is empty as no dives match a location so focus doesn't get lost.
+
+### Sprint 5
+
+A design decision I made on this sprint was to make use of htmx to handle the dives and buddies Edits. A credible alternative to this would have been to use a form handler to listen to the form submission and build the new DOM element if anything was updated after sending a PUT request.
+
+The shipped version is better because it lets htmx handle the work of replacing the html, avoiding the complexity of building it from scratch using a script file. It also improves readability and upgradeability for backend work.
 
 ## Amita
 

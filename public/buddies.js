@@ -18,17 +18,31 @@ const buildBuddyListItem = (buddy) => {
     ["email", "Email"],
   ]) {
     if (buddy[prop]) {
-      const detail = document.createElement("span");
+      const detail = document.createElement("p");
       detail.className = "mt-1 text-sm break-all text-slate-300";
       detail.textContent = `${label}: ${buddy[prop]}`;
       item.append(detail);
     }
     }
 
+  const actions = document.createElement("div");
+  actions.className = "mt-3 flex items-center gap-2";
+
+  const edit = document.createElement("button");
+  edit.type = "button";
+  edit.className =
+    "px-3 py-1.5 text-sm font-semibold text-cyan-200 ring-1 ring-cyan-400/50 transition hover:bg-cyan-500/20 hover:text-white disabled:opacity-60";
+  edit.setAttribute("aria-label", `Edit buddy ${buddy.name}`);
+  edit.setAttribute("hx-get", `/buddies/${buddy.id}/edit`);
+  edit.setAttribute("hx-target", "closest li");
+  edit.setAttribute("hx-swap", "outerHTML");
+  edit.textContent = "Edit";
+  actions.append(edit);
+
   const remove = document.createElement("button");
   remove.type = "button";
   remove.className =
-    "mt-3 px-3 py-1.5 text-sm font-semibold text-rose-200 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 hover:text-white disabled:opacity-60";
+    "px-3 py-1.5 text-sm font-semibold text-rose-200 ring-1 ring-rose-400/50 transition hover:bg-rose-500/20 hover:text-white disabled:opacity-60";
   remove.setAttribute("aria-label", `Delete ${buddy.name}`);
   remove.setAttribute("hx-delete", `/buddies/${buddy.id}`);
   remove.setAttribute("hx-target", "closest li");
@@ -36,7 +50,9 @@ const buildBuddyListItem = (buddy) => {
   remove.setAttribute("hx-confirm", "Delete this buddy?");
   remove.setAttribute("hx-disabled-elt", "this");
   remove.textContent = "Delete";
-  item.append(remove);
+  actions.append(remove);
+
+  item.append(actions);
 
   return item;
 };
@@ -119,4 +135,16 @@ document.body.addEventListener("htmx:afterRequest", (event) => {
   if (event.detail.requestConfig.verb === "delete" && !event.detail.successful) {
     setTimeout(() => event.detail.elt.focus());
   }
+});
+
+document.body.addEventListener("htmx:load", (event) => {
+  const editInput = event.target.querySelector?.("form[hx-put] input");
+  if (editInput) editInput.focus();
+});
+
+document.body.addEventListener("htmx:beforeSwap", (event) => {
+  if (event.detail.xhr.status !== 200 || !event.detail.target?.querySelector?.("form[hx-put]")) return;
+  const parent = event.detail.target.parentElement;
+  const index = [...parent.children].indexOf(event.detail.target);
+  setTimeout(() => parent.children[index]?.querySelector("button")?.focus());
 });

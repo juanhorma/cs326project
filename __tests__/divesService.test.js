@@ -11,12 +11,14 @@ jest.unstable_mockModule("../repositories/divesRepository.js", () => ({
   removeById: jest.fn(),
 }));
 
-const { listDives, createDive, getDiveById } =
+const { listDives, createDive, getDiveById, getDiveForEdit, updateDive, deleteDive } =
   await import("../services/divesService.js");
 
 const { toDiveDto } = await import("../dtos/diveDto.js");
 
-const { findById, getAll } = await import("../repositories/divesRepository.js");
+const { findById, getAll, updateById, removeById } = await import(
+  "../repositories/divesRepository.js"
+);
 
 test("listDives only returns dives with matching location, case agnostic", async () => {
   {
@@ -366,4 +368,177 @@ test("getDiveById returns a DTO of the existing dive", async () => {
 
   expect(result).toHaveProperty("ok", true);
   expect(result.value).toStrictEqual(toDiveDto(fakeDive));
+});
+
+test("getDiveForEdit returns a 404 or 403-shaped error when the dive is missing or actor lacks permission", async () => {
+  findById.mockResolvedValueOnce(null);
+
+  const missingResult = await getDiveForEdit("non-existent-id", admin);
+  expect(missingResult).toHaveProperty("ok", false);
+  expect(missingResult.error).toHaveProperty("status", 404);
+  expect(missingResult.error).toHaveProperty("message", "Dive not found");
+
+  findById.mockResolvedValueOnce({
+    _id: "507f1f77bcf86cd799439011",
+    ownerId: "juan-id",
+    date: "2026-04-23",
+    diveTime: 45,
+    maxDepth: 34,
+  });
+
+  const forbiddenResult = await getDiveForEdit("507f1f77bcf86cd799439011", {
+    id: "bob-id",
+    role: "member",
+  });
+  expect(forbiddenResult).toHaveProperty("ok", false);
+  expect(forbiddenResult.error).toHaveProperty("status", 403);
+  expect(forbiddenResult.error).toHaveProperty(
+    "message",
+    "You do not have permission to modify this dive",
+  );
+});
+
+test("getDiveForEdit returns a DTO of the existing dive for the owner or admin", async () => {
+  const fakeDive = {
+    _id: "507f1f77bcf86cd799439011",
+    ownerId: "juan-id",
+    date: "2026-04-23",
+    location: "Azores",
+    diveTime: 45,
+    equipment: "Scuba",
+    decompressionTime: 10,
+    maxDepth: 34,
+    notes: "Saw turtles",
+  };
+  findById.mockResolvedValueOnce(fakeDive);
+
+  const result = await getDiveForEdit("507f1f77bcf86cd799439011", {
+    id: "juan-id",
+    role: "member",
+  });
+
+  expect(result).toHaveProperty("ok", true);
+  expect(result.value).toStrictEqual(toDiveDto(fakeDive));
+});
+
+test("updateDive returns 404, 403, or 400 on missing dive, unauthorized actor, or invalid data", async () => {
+  const validData = {
+    date: "2026-04-23",
+    diveTime: 50,
+    maxDepth: 25,
+    decompressionTime: null,
+  };
+  const existingDive = {
+    _id: "507f1f77bcf86cd799439011",
+    ownerId: "juan-id",
+    date: "2026-04-23",
+    diveTime: 45,
+    maxDepth: 34,
+  };
+
+  findById.mockResolvedValueOnce(null);
+  const missingResult = await updateDive("non-existent-id", validData, {
+    id: "juan-id",
+    role: "member",
+  });
+  expect(missingResult).toHaveProperty("ok", false);
+  expect(missingResult.error).toHaveProperty("status", 404);
+
+  findById.mockResolvedValueOnce(existingDive);
+  const forbiddenResult = await updateDive(
+    "507f1f77bcf86cd799439011",
+    validData,
+    { id: "bob-id", role: "member" },
+  );
+  expect(forbiddenResult).toHaveProperty("ok", false);
+  expect(forbiddenResult.error).toHaveProperty("status", 403);
+
+  findById.mockResolvedValueOnce(existingDive);
+  const invalidResult = await updateDive(
+    "507f1f77bcf86cd799439011",
+    { date: "2026-04-23", diveTime: 0, maxDepth: 25 },
+    { id: "juan-id", role: "member" },
+  );
+  expect(invalidResult).toHaveProperty("ok", false);
+  expect(invalidResult.error).toHaveProperty("status", 400);
+});
+
+test("updateDive updates the dive and returns a DTO for the owner", async () => {
+  const existingDive = {
+    _id: "507f1f77bcf86cd799439011",
+    ownerId: "juan-id",
+    date: "2026-04-23",
+    diveTime: 45,
+    maxDepth: 34,
+  };
+  const updatedData = {
+    date: "2026-04-23",
+    location: "Azores",
+    diveTime: 55,
+    equipment: "Scuba",
+    decompressionTime: 5,
+    maxDepth: 28,
+    notes: "Updated",
+  };
+  findById.mockResolvedValueOnce(existingDive);
+  updateById.mockResolvedValueOnce({
+    _id: "507f1f77bcf86cd799439011",
+    ...updatedData,
+  });
+
+  const result = await updateDive("507f1f77bcf86cd799439011", updatedData, {
+    id: "juan-id",
+    role: "member",
+  });
+
+  expect(result).toHaveProperty("ok", true);
+  expect(result.value).toStrictEqual(
+    toDiveDto({ _id: "507f1f77bcf86cd799439011", ...updatedData }),
+  );
+});
+
+test("deleteDive returns 404 or 403 without deleting when dive is missing or actor lacks permission", async () => {
+  removeById.mockClear();
+  findById.mockResolvedValueOnce(null);
+  const missingResult = await deleteDive("non-existent-id", {
+    id: "juan-id",
+    role: "member",
+  });
+  expect(missingResult).toHaveProperty("ok", false);
+  expect(missingResult.error).toHaveProperty("status", 404);
+
+  findById.mockResolvedValueOnce({
+    _id: "507f1f77bcf86cd799439011",
+    ownerId: "juan-id",
+    date: "2026-04-23",
+    diveTime: 45,
+    maxDepth: 34,
+  });
+  const forbiddenResult = await deleteDive("507f1f77bcf86cd799439011", {
+    id: "bob-id",
+    role: "member",
+  });
+  expect(forbiddenResult).toHaveProperty("ok", false);
+  expect(forbiddenResult.error).toHaveProperty("status", 403);
+  expect(removeById).not.toHaveBeenCalled();
+});
+
+test("deleteDive deletes the dive and returns ok for the owner", async () => {
+  removeById.mockClear();
+  findById.mockResolvedValueOnce({
+    _id: "507f1f77bcf86cd799439011",
+    ownerId: "juan-id",
+    date: "2026-04-23",
+    diveTime: 45,
+    maxDepth: 34,
+  });
+
+  const result = await deleteDive("507f1f77bcf86cd799439011", {
+    id: "juan-id",
+    role: "member",
+  });
+
+  expect(result).toHaveProperty("ok", true);
+  expect(result.value).toBeNull();
+  expect(removeById).toHaveBeenCalledWith("507f1f77bcf86cd799439011");
 });
