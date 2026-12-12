@@ -8,6 +8,7 @@
     "watch:css": "tailwindcss -i ./src/input.css -o ./public/output.css --watch",
     "prestart": "npm run build:css",
     "start": "node --env-file-if-exists=.env server.js",
+    "seed": "node --env-file-if-exists=.env seed.js",
     "test": "node --experimental-vm-modules node_modules/.bin/jest"
   },
   "repository": {
