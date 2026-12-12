@@ -27,22 +27,46 @@ This project domain satisfies the Computing for the Common Good objectives, as i
 
 This is a web application designed for divers to be able to log information about their dives and access this information quickly and easily. It features a simple UI, with forms designed to record and save all details about your latest dive as well as a log page to keep basic information on your diving buddies. It also provides general statistics about your diving journey.
 
+## Development Environment
+
+DIVELOG was developed using the Gantry Dev Container provided for CS326. The environment includes Node.js, npm, and MongoDB development tools.
+
+If you do not have Gantry installed, follow these steps:
+
+1. Install the prerequisites:
+   - **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (Windows users should enable WSL 2 if prompted).
+   - **[Visual Studio Code](https://code.visualstudio.com/)**
+   - **[Dev Containers Extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)**
+2. Go to the **[Gantry Dev Container Releases](https://github.com/timdrichards/gantry/releases)** and download the latest `gantry-<version>.zip`. Choose the release ZIP under **Assets**, not the source code archive.
+3. Extract the ZIP file into a folder on your computer.
+4. Make sure Docker Desktop is running.
+5. Open the extracted Gantry folder in VS Code.
+6. Open the Command Palette (Ctrl+Shift+P on Windows/Linux or Cmd+Shift+P on macOS) and select **Dev Containers: Reopen in Container**.
+7. Once the container is ready, open a terminal using **Terminal → New Terminal**.
+
+Run the DIVELOG setup commands below inside this terminal.
+
+**Note**: Gantry already includes Node.js and npm. The `dc-up mongo` and `mongo-dev` commands used below are specific to the Gantry environment.
+
 Follow these steps to use it:
 
-1. On your machine, open your terminal of choice, move into the directory of your dev container and run the command
+1. Open a terminal inside the Gantry Dev Container and navigate to the directory where you want to store the project. Clone the repository using:
    ```bash
    git clone https://github.com/juanhorma/cs326project.git
    ```
-2. After clone, run the command
+   By default, Git creates a folder named cs326project. If you prefer a different folder name, specify it at the end of the command. For example:
+   ```bash
+   git clone https://github.com/juanhorma/cs326project.git divelog
+   ```
+2. Navigate to the cloned project directory:
    ```bash
    cd cs326project
    ```
-3. At this point, you should make sure you have npm installed before moving on to project dependencies. Follow these steps:
-   - npm (acronym for Node Package Manager) is included with Node.js, which you can install from the official Node.js website, https://nodejs.org/en/download.
-   - Select the long-term support (LTS) version for your operating system, and download.
-   - Run the installer. Add Node.js to your system PATH if prompted.
-   - Close and reopen your terminal.
-   - Verify that npm is installed and functioning using:
+   If you used a different folder name, replace cs326project with that name. For example:
+   ```bash
+   cd divelog
+   ```
+3. Verify that Node.js and npm are installed in the Gantry Dev Container by running:
 
    ```bash
    node --version
@@ -54,7 +78,7 @@ Follow these steps to use it:
    npm --version
    ```
 
-   - You should get a version number for both of these if they installed correctly.
+   Both commands should display a version number. Gantry already includes Node.js and npm, so no additional installation is required.
 
 4. You should have npm installed now, and you should still be in your project directory. Run:
    ```bash
@@ -67,7 +91,19 @@ Follow these steps to use it:
    dc-up mongo
    ```
 
-6. Configure authentication by copying `.env.example` to `.env` and setting `MONGODB_URI` and `SESSION_SECRET`. Do not commit `.env` to GitHub.
+6. Configure the environment variables.
+   Copy `.env.example` to `.env` by running the following command in the project directory:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   The `.env.example` file already includes the MongoDB connection settings for the Gantry Dev Container.
+
+   Open `.env` and replace the example `SESSION_SECRET` with a unique random value.
+
+   **Do not commit `.env` to GitHub**, as it may contain sensitive information.
+
 7. Then run
    ```bash
    npm start
@@ -77,7 +113,7 @@ Follow these steps to use it:
 9. Navigate to `/signup` to create an account, then `/login` to log in.
 10. Once logged in, visit `/dives` to manage dives or `/buddies` to manage dive buddies. Click logout in the navigation bar to end your session.
 
-Note: If you want to actual see the data at the database, you can open a new terminal, go to this director, run
+**Note**: If you want to actual see the data at the database, you can open a new terminal, go to this director, run
 
 ```bash
    mongo-dev
