@@ -27,6 +27,27 @@ This project domain satisfies the Computing for the Common Good objectives, as i
 
 This is a web application designed for divers to be able to log information about their dives and access this information quickly and easily. It features a simple UI, with forms designed to record and save all details about your latest dive as well as a log page to keep basic information on your diving buddies. It also provides general statistics about your diving journey.
 
+## Development Environment
+
+DIVELOG was developed using the Gantry Dev Container provided for CS326. The environment includes Node.js, npm, and MongoDB development tools.
+
+If you do not have Gantry installed, follow these steps:
+
+1. Install the prerequisites:
+   - **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (Windows users should enable WSL 2 if prompted).
+   - **[Visual Studio Code](https://code.visualstudio.com/)**
+   - **[Dev Containers Extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers)**
+2. Go to the **[Gantry Dev Container Releases](https://github.com/timdrichards/gantry/releases)** and download the latest `gantry-<version>.zip`. Choose the release ZIP under **Assets**, not the source code archive.
+3. Extract the ZIP file into a folder on your computer.
+4. Make sure Docker Desktop is running.
+5. Open the extracted Gantry folder in VS Code.
+6. Open the Command Palette (Ctrl+Shift+P on Windows/Linux or Cmd+Shift+P on macOS) and select **Dev Containers: Reopen in Container**.
+7. Once the container is ready, open a terminal using **Terminal → New Terminal**.
+
+Run the DIVELOG setup commands below inside this terminal.
+
+**Note**: Gantry already includes Node.js and npm. The `dc-up mongo` and `mongo-dev` commands used below are specific to the Gantry environment.
+
 Follow these steps to use it:
 
 1. On your machine, open your terminal of choice, move into the directory of your dev container and run the command
