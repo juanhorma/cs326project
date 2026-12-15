@@ -104,6 +104,22 @@ Follow these steps to use it:
 
    **Do not commit `.env` to GitHub**, as it may contain sensitive information.
 
+   6.5 (Optional) Load sample data by running:
+
+   ```bash
+   npm run seed
+   ```
+
+   This fills the database with two members and one admin, and also fills in dives and buddies associated with each account. All three accounts use the password `password123`. (Please note that the seed deletes all existing users, dives and buddies first, so you should skip this step if that will be an issue, i.e. if you have data you want to keep.)
+
+   | Email | Role |
+   | ----- | ---- |
+   | `alice@example.com` | member |
+   | `bob@example.com` | member |
+   | `admin@example.com` | admin |
+
+   
+
 7. Then run
    ```bash
    npm start
